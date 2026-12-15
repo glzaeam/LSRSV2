@@ -12,11 +12,11 @@ class RentalStatusSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('rental_statuses')->insert([
-            ['status_name' => 'pending'],
-            ['status_name' => 'rented'],
-            ['status_name' => 'returned'],
-            ['status_name' => 'overdue'],
-        ]);
+        foreach (['pending', 'rented', 'returned', 'overdue'] as $status) {
+            DB::table('rental_statuses')->updateOrInsert(
+                ['status_name' => $status],
+                ['status_name' => $status]
+            );
+        }
     }
 }

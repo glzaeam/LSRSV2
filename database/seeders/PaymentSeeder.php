@@ -17,6 +17,7 @@ class PaymentSeeder extends Seeder
     {
         $paidStatusId = PaymentStatus::whereRaw('LOWER(status_name) = ?', ['paid'])->value('status_id');
         $pendingStatusId = PaymentStatus::whereRaw('LOWER(status_name) = ?', ['pending'])->value('status_id');
+        $paymentMethods = ['cash', 'card', 'bank_transfer', 'gcash'];
 
         if (! $paidStatusId || ! $pendingStatusId) {
             return;
@@ -39,7 +40,7 @@ class PaymentSeeder extends Seeder
             Payment::create([
                 'invoice_id' => $invoice->invoice_id,
                 'amount' => $invoice->total_amount,
-                'payment_method' => ['cash', 'card', 'gcash', 'paymaya', 'bank_transfer'][array_rand(['cash', 'card', 'gcash', 'paymaya', 'bank_transfer'])],
+                'payment_method' => $paymentMethods[array_rand($paymentMethods)],
                 'status_id' => $paidStatusId,
                 'payment_date' => Carbon::parse($invoice->invoice_date)->addHours(1),
                 'notes' => 'Seeded payment for rental invoice',

@@ -21,8 +21,9 @@ class RentalSeeder extends Seeder
      */
     public function run(): void
     {
-        $userId = DB::table('users')->value('user_id');
-        if (!$userId) {
+        $userId = DB::table('users')->where('email', 'admin@admin.com')->value('user_id')
+            ?? DB::table('users')->value('user_id');
+        if (! $userId) {
             return;
         }
 
@@ -34,12 +35,20 @@ class RentalSeeder extends Seeder
         $inventoryRentedStatusId = InventoryStatus::whereRaw('LOWER(status_name) = ?', ['rented'])->value('status_id');
         $inventoryReservedStatusId = InventoryStatus::whereRaw('LOWER(status_name) = ?', ['reserved'])->value('status_id');
 
-        if (!$rentedStatusId || !$returnedStatusId || !$overdueStatusId || !$inventoryAvailableStatusId || !$inventoryRentedStatusId || !$inventoryReservedStatusId) {
+        if (! $rentedStatusId || ! $returnedStatusId || ! $overdueStatusId || ! $inventoryAvailableStatusId || ! $inventoryRentedStatusId || ! $inventoryReservedStatusId) {
             return;
         }
 
         $variantMap = InventoryVariant::pluck('variant_id', 'name');
-        $reservations = Reservation::orderBy('start_date')->get()->values();
+        $reservations = Reservation::whereHas('customer', function ($query) {
+            $query->whereIn('email', [
+                'demo-customer-1@example.test',
+                'demo-customer-2@example.test',
+                'demo-customer-3@example.test',
+                'demo-customer-4@example.test',
+                'demo-customer-5@example.test',
+            ]);
+        })->orderBy('reservation_id')->get()->values();
         if ($reservations->count() < 3) {
             return;
         }
@@ -90,7 +99,7 @@ class RentalSeeder extends Seeder
         int $inventoryAvailableStatusId,
         int $inventoryRentedStatusId
     ): void {
-        if (!$variantId) {
+        if (! $variantId) {
             return;
         }
 
@@ -98,15 +107,19 @@ class RentalSeeder extends Seeder
             $reservationItem = ReservationItem::where('reservation_id', $reservation->reservation_id)
                 ->where('variant_id', $variantId)
                 ->first();
-            if (!$reservationItem) {
+            if (! $reservationItem) {
                 return;
             }
 
-            $item = Inventory::where('variant_id', $variantId)
+            $existingRental = Rental::where('reservation_id', $reservation->reservation_id)
+                ->whereHas('item', fn ($query) => $query->where('variant_id', $variantId))
+                ->orderBy('rental_id')
+                ->first();
+            $item = $existingRental?->item ?? Inventory::where('variant_id', $variantId)
                 ->where('status_id', $inventoryAvailableStatusId)
                 ->orderBy('item_id')
                 ->first();
-            if (!$item) {
+            if (! $item) {
                 return;
             }
 
@@ -176,20 +189,20 @@ class RentalSeeder extends Seeder
         int $inventoryAvailableStatusId,
         int $inventoryRentedStatusId
     ): void {
-        if (!$variantId) {
+        if (! $variantId) {
             return;
         }
 
-        DB::transaction(function () use ($reservation, $variantId, $userId, $rentedStatusId, $returnedStatusId, $inventoryAvailableStatusId, $inventoryRentedStatusId) {
+        DB::transaction(function () use ($reservation, $variantId, $userId, $returnedStatusId, $inventoryAvailableStatusId, $inventoryRentedStatusId) {
             $reservationItem = ReservationItem::where('reservation_id', $reservation->reservation_id)
                 ->where('variant_id', $variantId)
                 ->first();
-            if (!$reservationItem) {
+            if (! $reservationItem) {
                 return;
             }
 
             $item = Inventory::where('variant_id', $variantId)->orderBy('item_id')->first();
-            if (!$item) {
+            if (! $item) {
                 return;
             }
 
@@ -283,21 +296,35 @@ class RentalSeeder extends Seeder
         int $inventoryAvailableStatusId,
         int $inventoryRentedStatusId
     ): void {
-        if (!$variantId) {
+        if (! $variantId) {
             return;
         }
 
         DB::transaction(function () use ($variantId, $userId, $overdueStatusId, $inventoryAvailableStatusId, $inventoryRentedStatusId) {
-            $item = Inventory::where('variant_id', $variantId)
-                ->where('status_id', $inventoryAvailableStatusId)
-                ->orderBy('item_id')
-                ->first();
-            if (!$item) {
+            $customerId = DB::table('customers')
+                ->whereIn('email', [
+                    'demo-customer-1@example.test',
+                    'demo-customer-2@example.test',
+                    'demo-customer-3@example.test',
+                    'demo-customer-4@example.test',
+                    'demo-customer-5@example.test',
+                ])
+                ->orderBy('customer_id')
+                ->value('customer_id');
+            if (! $customerId) {
                 return;
             }
 
-            $customerId = DB::table('customers')->orderBy('customer_id')->value('customer_id');
-            if (!$customerId) {
+            $existingRental = Rental::whereNull('reservation_id')
+                ->where('customer_id', $customerId)
+                ->whereHas('item', fn ($query) => $query->where('variant_id', $variantId))
+                ->orderBy('rental_id')
+                ->first();
+            $item = $existingRental?->item ?? Inventory::where('variant_id', $variantId)
+                ->where('status_id', $inventoryAvailableStatusId)
+                ->orderBy('item_id')
+                ->first();
+            if (! $item) {
                 return;
             }
 
@@ -350,7 +377,7 @@ class RentalSeeder extends Seeder
         int $inventoryAvailableStatusId,
         int $inventoryReservedStatusId
     ): void {
-        if (!$variantId) {
+        if (! $variantId) {
             return;
         }
 
@@ -359,7 +386,7 @@ class RentalSeeder extends Seeder
                 ->where('variant_id', $variantId)
                 ->first();
 
-            if (!$reservationItem) {
+            if (! $reservationItem) {
                 return;
             }
 
@@ -413,7 +440,7 @@ class RentalSeeder extends Seeder
     private function refreshVariantCounters(): void
     {
         $availableStatusId = InventoryStatus::whereRaw('LOWER(status_name) = ?', ['available'])->value('status_id');
-        if (!$availableStatusId) {
+        if (! $availableStatusId) {
             return;
         }
 

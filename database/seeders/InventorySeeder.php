@@ -17,9 +17,10 @@ class InventorySeeder extends Seeder
     {
         $statusIds = InventoryStatus::pluck('status_id', 'status_name');
         $availableStatusId = $statusIds->get('available');
-        $defaultUserId = DB::table('users')->value('user_id');
+        $defaultUserId = DB::table('users')->where('email', 'admin@admin.com')->value('user_id')
+            ?? DB::table('users')->value('user_id');
 
-        if (!$availableStatusId) {
+        if (! $availableStatusId) {
             return;
         }
 
@@ -127,11 +128,15 @@ class InventorySeeder extends Seeder
                 $stockStates = $variantData['stock'];
                 unset($variantData['stock']);
 
-                $variant = InventoryVariant::create(array_merge($variantData, [
-                    'variant_sku' => sprintf('%s-%04d', strtoupper(substr($variantData['item_type'], 0, 3)), $index + 1),
-                    'total_units' => count($stockStates),
-                    'available_units' => collect($stockStates)->filter(fn ($state) => $state === 'available')->count(),
-                ]));
+                $variant = InventoryVariant::updateOrCreate(
+                    [
+                        'variant_sku' => sprintf('%s-%04d', strtoupper(substr($variantData['item_type'], 0, 3)), $index + 1),
+                    ],
+                    array_merge($variantData, [
+                        'total_units' => count($stockStates),
+                        'available_units' => collect($stockStates)->filter(fn ($state) => $state === 'available')->count(),
+                    ])
+                );
 
                 foreach ($stockStates as $unitIndex => $statusName) {
                     $statusId = $statusIds->get($statusName, $availableStatusId);
@@ -139,22 +144,27 @@ class InventorySeeder extends Seeder
                     $variantSegment = str_pad((string) ($index + 1), 3, '0', STR_PAD_LEFT);
                     $unitSegment = str_pad((string) ($unitIndex + 1), 2, '0', STR_PAD_LEFT);
 
-                    Inventory::create([
-                        'variant_id' => $variant->variant_id,
-                        'item_type' => $variant->item_type,
-                        'sku' => "{$prefix}-{$variantSegment}-{$unitSegment}",
-                        'name' => $variant->name,
-                        'size' => $variant->size,
-                        'color' => $variant->color,
-                        'design' => $variant->design,
-                        'rental_price' => $variant->rental_price,
-                        'deposit_amount' => $variant->deposit_amount,
-                        'is_sellable' => $variant->is_sellable,
-                        'selling_price' => $variant->selling_price,
-                        'status_id' => $statusId,
-                        'updated_by' => $defaultUserId,
-                    ]);
+                    Inventory::firstOrCreate(
+                        ['sku' => "{$prefix}-{$variantSegment}-{$unitSegment}"],
+                        [
+                            'variant_id' => $variant->variant_id,
+                            'item_type' => $variant->item_type,
+                            'name' => $variant->name,
+                            'size' => $variant->size,
+                            'color' => $variant->color,
+                            'design' => $variant->design,
+                            'status_id' => $statusId,
+                            'updated_by' => $defaultUserId,
+                        ]
+                    );
                 }
+
+                $variant->update([
+                    'total_units' => Inventory::where('variant_id', $variant->variant_id)->count(),
+                    'available_units' => Inventory::where('variant_id', $variant->variant_id)
+                        ->where('status_id', $availableStatusId)
+                        ->count(),
+                ]);
             }
         });
     }

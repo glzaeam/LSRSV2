@@ -16,14 +16,22 @@ class ReservationSeeder extends Seeder
      */
     public function run(): void
     {
-        $reservedBy = DB::table('users')->value('user_id');
+        $reservedBy = DB::table('users')->where('email', 'admin@admin.com')->value('user_id')
+            ?? DB::table('users')->value('user_id');
 
         $pendingStatusId = ReservationStatus::whereRaw('LOWER(status_name) = ?', ['pending'])->value('status_id');
         $confirmedStatusId = ReservationStatus::whereRaw('LOWER(status_name) = ?', ['confirmed'])->value('status_id');
         $cancelledStatusId = ReservationStatus::whereRaw('LOWER(status_name) = ?', ['cancelled'])->value('status_id');
 
-        $customers = Customer::orderBy('customer_id')->take(5)->get();
-        if ($customers->count() < 5 || !$reservedBy) {
+        $customers = Customer::whereIn('email', [
+            'demo-customer-1@example.test',
+            'demo-customer-2@example.test',
+            'demo-customer-3@example.test',
+            'demo-customer-4@example.test',
+            'demo-customer-5@example.test',
+        ])->orderBy('customer_id')->get();
+
+        if ($customers->count() < 5 || ! $reservedBy || ! $pendingStatusId || ! $confirmedStatusId || ! $cancelledStatusId) {
             return;
         }
 
@@ -47,9 +55,9 @@ class ReservationSeeder extends Seeder
             [
                 'customer_id' => $customers[2]->customer_id,
                 'status_id' => $confirmedStatusId,
-                'reservation_date' => $baseDate->copy()->subDays(2)->toDateString(),
-                'start_date' => $baseDate->copy()->addDays(1)->toDateString(),
-                'end_date' => $baseDate->copy()->addDays(4)->toDateString(),
+                'reservation_date' => $baseDate->copy()->subDays(15)->toDateString(),
+                'start_date' => $baseDate->copy()->subDays(12)->toDateString(),
+                'end_date' => $baseDate->copy()->subDays(9)->toDateString(),
             ],
             [
                 'customer_id' => $customers[3]->customer_id,
@@ -69,12 +77,10 @@ class ReservationSeeder extends Seeder
 
         foreach ($records as $record) {
             Reservation::updateOrCreate(
+                ['customer_id' => $record['customer_id']],
                 [
-                    'customer_id' => $record['customer_id'],
                     'start_date' => $record['start_date'],
                     'end_date' => $record['end_date'],
-                ],
-                [
                     'reserved_by' => $reservedBy,
                     'status_id' => $record['status_id'],
                     'reservation_date' => $record['reservation_date'],

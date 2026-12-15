@@ -12,9 +12,11 @@ class CustomerStatusSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('customer_statuses')->insert([
-            ['status_name' => 'Active'],
-            ['status_name' => 'Inactive'],
-        ]);
+        foreach (['Active', 'Inactive'] as $status) {
+            DB::table('customer_statuses')->updateOrInsert(
+                ['status_name' => $status],
+                ['status_name' => $status]
+            );
+        }
     }
 }

@@ -12,13 +12,11 @@ class InventoryStatusSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('inventory_statuses')->insert([
-            ['status_name' => 'available'],
-            ['status_name' => 'rented'],
-            ['status_name' => 'maintenance'],
-            ['status_name' => 'retired'],
-            ['status_name' => 'reserved'],
-            ['status_name' => 'sold'],
-        ]);
+        foreach (['available', 'rented', 'maintenance', 'retired', 'reserved', 'sold'] as $status) {
+            DB::table('inventory_statuses')->updateOrInsert(
+                ['status_name' => $status],
+                ['status_name' => $status]
+            );
+        }
     }
 }

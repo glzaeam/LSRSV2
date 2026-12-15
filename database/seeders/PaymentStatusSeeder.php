@@ -12,10 +12,11 @@ class PaymentStatusSeeder extends Seeder
      */
     public function run(): void
     {
-        DB::table('payment_statuses')->insert([
-            ['status_name' => 'pending'],
-            ['status_name' => 'paid'],
-            ['status_name' => 'cancelled'],
-        ]);
+        foreach (['pending', 'paid', 'cancelled'] as $status) {
+            DB::table('payment_statuses')->updateOrInsert(
+                ['status_name' => $status],
+                ['status_name' => $status]
+            );
+        }
     }
 }

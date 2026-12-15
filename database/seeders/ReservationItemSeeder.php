@@ -14,7 +14,15 @@ class ReservationItemSeeder extends Seeder
      */
     public function run(): void
     {
-        $reservations = Reservation::orderBy('start_date')->get()->values();
+        $reservations = Reservation::whereHas('customer', function ($query) {
+            $query->whereIn('email', [
+                'demo-customer-1@example.test',
+                'demo-customer-2@example.test',
+                'demo-customer-3@example.test',
+                'demo-customer-4@example.test',
+                'demo-customer-5@example.test',
+            ]);
+        })->orderBy('reservation_id')->get()->values();
         if ($reservations->count() < 5) {
             return;
         }
@@ -68,7 +76,7 @@ class ReservationItemSeeder extends Seeder
 
         foreach ($lineItems as $lineItem) {
             $variantId = $variantMap->get($lineItem['variant_name']);
-            if (!$variantId) {
+            if (! $variantId) {
                 continue;
             }
 
